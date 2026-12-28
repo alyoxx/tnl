@@ -1,0 +1,2003 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>tnl — Cloudflare Tunnel Controller</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #f5f6fa;
+      --bg-mesh-1: rgba(59, 130, 246, 0.14);
+      --bg-mesh-2: rgba(14, 165, 233, 0.11);
+      --bg-mesh-3: rgba(99, 102, 241, 0.09);
+      --glass-surface: rgba(255, 255, 255, 0.74);
+      --glass-elevated: rgba(255, 255, 255, 0.88);
+      --glass-subtle: rgba(15, 23, 42, 0.035);
+      --glass-hover: rgba(15, 23, 42, 0.055);
+      --border-hairline: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(15, 23, 42, 0.16);
+      --text-primary: #0b0f19;
+      --text-secondary: #4b5563;
+      --text-muted: #6b7280;
+      --accent: #0066ff;
+      --accent-hover: #0052cc;
+      --accent-soft: rgba(0, 102, 255, 0.1);
+      --accent-fg: #ffffff;
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.14);
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.12);
+      --shadow-island: 0 20px 50px -12px rgba(15, 23, 42, 0.12), 0 4px 16px -4px rgba(15, 23, 42, 0.06);
+      --shadow-sheet: 0 28px 70px -14px rgba(15, 23, 42, 0.22);
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --font-sans: "Plus Jakarta Sans", "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      color-scheme: light;
+    }
+
+    html[data-theme="dark"] {
+      --bg-canvas: #000000;
+      --bg-mesh-1: rgba(37, 99, 235, 0.16);
+      --bg-mesh-2: rgba(14, 165, 233, 0.1);
+      --bg-mesh-3: rgba(79, 70, 229, 0.12);
+      --glass-surface: rgba(18, 18, 22, 0.72);
+      --glass-elevated: rgba(26, 26, 32, 0.86);
+      --glass-subtle: rgba(255, 255, 255, 0.045);
+      --glass-hover: rgba(255, 255, 255, 0.075);
+      --border-hairline: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --text-primary: #f5f7fa;
+      --text-secondary: #a1a8b8;
+      --text-muted: #767e8f;
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --accent-fg: #ffffff;
+      --success: #34d399;
+      --success-soft: rgba(52, 211, 153, 0.16);
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.16);
+      --shadow-island: 0 24px 60px -12px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05);
+      --shadow-sheet: 0 32px 80px -12px rgba(0, 0, 0, 0.85);
+      color-scheme: dark;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: hidden;
+      transition: background-color 0.3s var(--ease-out), color 0.3s var(--ease-out);
+    }
+
+    /* Ambient slowly drifting gradient mesh */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .ambient-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(95px);
+      will-change: transform;
+      animation: meshDrift 28s ease-in-out infinite alternate;
+    }
+
+    .ambient-orb.one {
+      width: 55vw;
+      height: 55vw;
+      max-width: 720px;
+      max-height: 720px;
+      top: -18%;
+      inset-inline-start: -10%;
+      background: radial-gradient(circle, var(--bg-mesh-1) 0%, transparent 70%);
+    }
+
+    .ambient-orb.two {
+      width: 50vw;
+      height: 50vw;
+      max-width: 660px;
+      max-height: 660px;
+      bottom: -20%;
+      inset-inline-end: -8%;
+      background: radial-gradient(circle, var(--bg-mesh-2) 0%, transparent 70%);
+      animation-delay: -10s;
+      animation-duration: 34s;
+    }
+
+    .ambient-orb.three {
+      width: 40vw;
+      height: 40vw;
+      max-width: 520px;
+      max-height: 520px;
+      top: 35%;
+      left: 35%;
+      background: radial-gradient(circle, var(--bg-mesh-3) 0%, transparent 72%);
+      animation-delay: -18s;
+      animation-duration: 38s;
+    }
+
+    @keyframes meshDrift {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(3%, 4%, 0) scale(1.06); }
+      100% { transform: translate3d(-3%, -2%, 0) scale(0.96); }
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 20px 24px 80px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 3-Zone Top Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 10px 4px 24px;
+    }
+
+    .brand-zone {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-wordmark {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .brand-domain {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-zone {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .daemon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 12px;
+      background: var(--glass-surface);
+      backdrop-filter: blur(20px) saturate(150%);
+      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.18s var(--ease-out), border-color 0.18s var(--ease-out), transform 0.15s var(--ease-out);
+    }
+
+    .daemon-btn:hover {
+      background: var(--glass-elevated);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 38px;
+      min-width: 38px;
+      padding: 0 12px;
+      border-radius: 12px;
+      background: var(--glass-surface);
+      backdrop-filter: blur(20px) saturate(150%);
+      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.18s var(--ease-out), border-color 0.18s var(--ease-out), color 0.18s var(--ease-out), transform 0.15s var(--ease-out);
+    }
+
+    .icon-btn:hover {
+      background: var(--glass-elevated);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .icon-btn.danger {
+      color: var(--danger);
+      border-color: rgba(239, 68, 68, 0.24);
+      background: var(--danger-soft);
+    }
+
+    .icon-btn.danger:hover {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .icon-btn:focus-visible,
+    .daemon-btn:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Live Status Dot (strictly for real live daemon/probe connection state) */
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+      position: relative;
+      background: var(--text-muted);
+    }
+
+    .live-dot.connected {
+      background: var(--success);
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5);
+      animation: ambientPulse 2.6s ease-in-out infinite;
+    }
+
+    .live-dot.starting {
+      background: var(--warning);
+      animation: ambientPulse 1.4s ease-in-out infinite;
+    }
+
+    .live-dot.error {
+      background: var(--danger);
+    }
+
+    @keyframes ambientPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.42);
+        opacity: 1;
+      }
+      50% {
+        box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+        opacity: 0.85;
+      }
+    }
+
+    /* Frosted Glass Surface */
+    .glass-panel {
+      background: var(--glass-surface);
+      backdrop-filter: blur(28px) saturate(165%);
+      -webkit-backdrop-filter: blur(28px) saturate(165%);
+      border: 1px solid var(--border-hairline);
+      border-radius: 26px;
+      box-shadow: var(--shadow-island);
+    }
+
+    /* Setup Wizard */
+    .wizard-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 0 48px;
+    }
+
+    .wizard-card {
+      width: 100%;
+      max-width: 560px;
+      padding: 36px 32px;
+      animation: springEnter 0.5s var(--spring) both;
+    }
+
+    .wizard-title {
+      margin: 0 0 10px;
+      font-size: clamp(1.5rem, 3vw, 1.9rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+
+    .wizard-sub {
+      margin: 0 0 28px;
+      font-size: 0.9375rem;
+      line-height: 1.65;
+      color: var(--text-secondary);
+    }
+
+    .field-group {
+      margin-bottom: 18px;
+    }
+
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .helper-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.8125rem;
+    }
+
+    .helper-link:hover {
+      text-decoration: underline;
+    }
+
+    .input-shell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      background: var(--glass-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      transition: border-color 0.18s var(--ease-out), background 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out);
+    }
+
+    .input-shell:focus-within {
+      border-color: var(--accent);
+      background: var(--glass-elevated);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+
+    .text-input, .select-input {
+      width: 100%;
+      height: 46px;
+      padding: 0 16px;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.9375rem;
+      outline: none;
+    }
+
+    .text-input.mono {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+    }
+
+    .select-input {
+      cursor: pointer;
+      appearance: none;
+      padding-inline-end: 36px;
+    }
+
+    .select-wrap {
+      position: relative;
+    }
+
+    .select-caret {
+      position: absolute;
+      inset-inline-end: 14px;
+      pointer-events: none;
+      color: var(--text-muted);
+    }
+
+    .toggle-vis {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 0 14px;
+      height: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .toggle-vis:hover {
+      color: var(--text-primary);
+    }
+
+    .perm-note {
+      margin: 10px 0 0;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    .perm-note code {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .primary-btn {
+      width: 100%;
+      height: 48px;
+      border: none;
+      border-radius: 16px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-family: var(--font-sans);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: background 0.18s var(--ease-out), transform 0.16s var(--spring), opacity 0.18s;
+    }
+
+    .primary-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .wizard-step-2 {
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border-hairline);
+      animation: springEnter 0.42s var(--spring) both;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 14px 0 18px;
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .checkbox-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .error-banner {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--danger-soft);
+      border: 1px solid rgba(239, 68, 68, 0.28);
+      color: var(--danger);
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+
+    /* Command Island */
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      margin-top: 8px;
+    }
+
+    .command-island {
+      width: 100%;
+      max-width: 820px;
+      padding: 14px;
+      border-radius: 28px;
+      transition: transform 0.3s var(--spring), box-shadow 0.3s var(--ease-out);
+    }
+
+    .island-form {
+      display: grid;
+      grid-template-columns: minmax(210px, 1.15fr) minmax(220px, 1.35fr) auto auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* Subdomain Integrated Domain Expansion */
+    .sub-capsule {
+      display: flex;
+      align-items: center;
+      height: 48px;
+      padding: 0 14px;
+      border-radius: 18px;
+      background: var(--glass-subtle);
+      border: 1px solid var(--border-hairline);
+      transition: border-color 0.2s var(--ease-out), background 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
+      direction: ltr;
+      overflow: hidden;
+    }
+
+    .sub-capsule:focus-within {
+      border-color: var(--accent);
+      background: var(--glass-elevated);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+
+    .sub-input {
+      flex: 1 1 60px;
+      min-width: 56px;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 500;
+      outline: none;
+      text-align: left;
+    }
+
+    .sub-input::placeholder {
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+    }
+
+    .domain-suffix {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      max-width: 0;
+      opacity: 0;
+      transform: translateX(-6px);
+      transition: max-width 0.34s var(--spring), opacity 0.24s var(--ease-out), transform 0.34s var(--spring);
+      user-select: none;
+    }
+
+    .sub-capsule.has-value .domain-suffix,
+    .sub-capsule:focus-within .domain-suffix {
+      max-width: 220px;
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .target-capsule {
+      display: flex;
+      align-items: center;
+      height: 48px;
+      padding: 0 14px;
+      border-radius: 18px;
+      background: var(--glass-subtle);
+      border: 1px solid var(--border-hairline);
+      transition: border-color 0.2s var(--ease-out), background 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
+      direction: ltr;
+    }
+
+    .target-capsule:focus-within {
+      border-color: var(--accent);
+      background: var(--glass-elevated);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+
+    .target-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      outline: none;
+    }
+
+    .target-input::placeholder {
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+    }
+
+    .ttl-select {
+      height: 48px;
+      padding: 0 14px;
+      border-radius: 18px;
+      background: var(--glass-subtle);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .expose-btn {
+      height: 48px;
+      min-width: 112px;
+      padding: 0 22px;
+      border: none;
+      border-radius: 18px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: min-width 0.3s var(--spring), padding 0.3s var(--spring), border-radius 0.3s var(--spring), background 0.18s var(--ease-out), transform 0.16s var(--spring);
+    }
+
+    .expose-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .expose-btn.loading {
+      min-width: 48px;
+      padding: 0;
+      border-radius: 9999px;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.2px solid rgba(255, 255, 255, 0.32);
+      border-top-color: #ffffff;
+      border-radius: 9999px;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .island-error {
+      margin-top: 10px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 0.82rem;
+    }
+
+    /* Routes Section */
+    .routes-section {
+      width: 100%;
+      max-width: 820px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px 12px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .section-meta {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .routes-list {
+      border-radius: 24px;
+      overflow: hidden;
+    }
+
+    .route-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 16px;
+      padding: 16px 20px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border-hairline);
+      transition: background 0.16s var(--ease-out);
+      animation: springEnter 0.42s var(--spring) both;
+    }
+
+    .route-row:last-child {
+      border-bottom: none;
+    }
+
+    .route-row:hover {
+      background: var(--glass-hover);
+    }
+
+    .route-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .route-url {
+      font-family: var(--font-mono);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      direction: ltr;
+      text-align: start;
+    }
+
+    .route-target {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      direction: ltr;
+      text-align: start;
+    }
+
+    .route-health {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      text-align: end;
+    }
+
+    .route-health.down {
+      color: var(--danger);
+    }
+
+    .route-ttl {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      white-space: nowrap;
+      min-width: 72px;
+      text-align: end;
+    }
+
+    .empty-state {
+      padding: 52px 24px;
+      text-align: center;
+      color: var(--text-secondary);
+    }
+
+    .empty-state h3 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .empty-state p {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    /* Floating Drawer / Sheet */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(0, 0, 0, 0.42);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s var(--ease-out);
+    }
+
+    .sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sheet-panel {
+      width: 100%;
+      max-width: 440px;
+      padding: 28px;
+      background: var(--glass-elevated);
+      backdrop-filter: blur(36px) saturate(180%);
+      -webkit-backdrop-filter: blur(36px) saturate(180%);
+      border: 1px solid var(--border-strong);
+      border-radius: 28px;
+      box-shadow: var(--shadow-sheet);
+      transform: translateY(18px) scale(0.96);
+      transition: transform 0.34s var(--spring);
+    }
+
+    .sheet-backdrop.open .sheet-panel {
+      transform: translateY(0) scale(1);
+    }
+
+    .sheet-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      word-break: break-all;
+      direction: ltr;
+    }
+
+    .sheet-sub {
+      margin: 4px 0 0;
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      direction: ltr;
+    }
+
+    .qr-frame {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      margin: 16px 0;
+      border-radius: 20px;
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+
+    .sheet-meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 14px 0;
+      margin-bottom: 18px;
+      border-top: 1px solid var(--border-hairline);
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 0.83rem;
+    }
+
+    .meta-k {
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .meta-v {
+      color: var(--text-primary);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sheet-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .sheet-btn {
+      flex: 1;
+      height: 44px;
+      border-radius: 14px;
+      border: 1px solid var(--border-hairline);
+      background: var(--glass-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.16s, border-color 0.16s, transform 0.15s var(--spring);
+    }
+
+    .sheet-btn:hover {
+      background: var(--glass-hover);
+      border-color: var(--border-strong);
+    }
+
+    .sheet-btn.primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    .sheet-btn.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .sheet-btn.danger {
+      color: var(--danger);
+      background: var(--danger-soft);
+      border-color: rgba(239, 68, 68, 0.25);
+    }
+
+    /* Undo Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(90px);
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 16px;
+      border-radius: 18px;
+      background: var(--glass-elevated);
+      backdrop-filter: blur(28px) saturate(165%);
+      -webkit-backdrop-filter: blur(28px) saturate(165%);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-sheet);
+      font-size: 0.875rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.34s var(--spring), opacity 0.22s var(--ease-out);
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .toast-undo {
+      border: none;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    @keyframes springEnter {
+      from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.975);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @media (max-width: 780px) {
+      .island-form {
+        grid-template-columns: 1fr;
+      }
+      .route-row {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+      }
+      .route-health {
+        display: none;
+      }
+      .wizard-card {
+        padding: 26px 20px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb one"></div>
+    <div class="ambient-orb two"></div>
+    <div class="ambient-orb three"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-zone">
+        <span class="brand-wordmark">tnl</span>
+        <span id="brandDomain" class="brand-domain"></span>
+      </div>
+      <div class="status-zone">
+        <button id="daemonBtn" class="daemon-btn" type="button" title="cloudflared status" style="display:none">
+          <span id="daemonDot" class="live-dot"></span>
+          <span id="daemonText">—</span>
+        </button>
+        <button id="langBtn" class="icon-btn" type="button">EN</button>
+        <button id="themeBtn" class="icon-btn" type="button" aria-label="Toggle theme">◐</button>
+        <button id="settingsBtn" class="icon-btn" type="button" style="display:none" data-i18n="settings">الإعدادات</button>
+        <button id="killBtn" class="icon-btn danger" type="button" style="display:none" data-i18n="killSwitch">إيقاف الطوارئ</button>
+      </div>
+    </header>
+
+    <!-- Setup Wizard -->
+    <main id="setupView" class="wizard-wrap" style="display:none">
+      <section class="glass-panel wizard-card">
+        <h1 class="wizard-title" data-i18n="wizardTitle">ربط Cloudflare Tunnel في ثوانٍ</h1>
+        <p class="wizard-sub" data-i18n="wizardSub">أدخل مفتاح API واحد فقط؛ سيتولى tnl اكتشاف النطاقات، تجهيز النفق، وتشغيل cloudflared تلقائياً.</p>
+
+        <div class="field-group">
+          <div class="field-label">
+            <span>CF_API_TOKEN</span>
+            <a class="helper-link" href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer" data-i18n="createTokenLink">إنشاء Token من Cloudflare ↗</a>
+          </div>
+          <div class="input-shell">
+            <input id="apiTokenInput" class="text-input mono" type="password" autocomplete="off" placeholder="cf_xxxxxxxxxxxxxxxxxxxxxxxx" />
+            <button id="toggleTokenVis" class="toggle-vis" type="button" aria-label="Show token">👁</button>
+          </div>
+          <p class="perm-note" data-i18n="tokenPerms">الصلاحيات المطلوبة: <code>Account · Cloudflare Tunnel · Edit</code> و <code>Zone · DNS · Edit</code></p>
+        </div>
+
+        <button id="verifyBtn" class="primary-btn" type="button" data-i18n="verifyBtn">تحقق واتصال</button>
+        <div id="setupError" class="error-banner" style="display:none"></div>
+
+        <div id="setupStep2" class="wizard-step-2" style="display:none">
+          <div class="field-group">
+            <label class="field-label" for="accountSelect" data-i18n="accountLabel">الحساب (Account)</label>
+            <div class="input-shell select-wrap">
+              <select id="accountSelect" class="select-input"></select>
+              <span class="select-caret">▾</span>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="zoneSelect" data-i18n="zoneLabel">النطاق الرئيسي (Zone)</label>
+            <div class="input-shell select-wrap">
+              <select id="zoneSelect" class="select-input"></select>
+              <span class="select-caret">▾</span>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="createTunnelChk" type="checkbox" />
+            <span data-i18n="createTunnelLabel">إنشاء نفق جديد تلقائياً (Config via Cloudflare)</span>
+          </label>
+
+          <div id="existingTunnelGroup" class="field-group">
+            <label class="field-label" for="tunnelSelect" data-i18n="tunnelLabel">النفق الحالي (Tunnel)</label>
+            <div class="input-shell select-wrap">
+              <select id="tunnelSelect" class="select-input"></select>
+              <span class="select-caret">▾</span>
+            </div>
+          </div>
+
+          <div id="newTunnelGroup" class="field-group" style="display:none">
+            <label class="field-label" for="newTunnelName" data-i18n="newTunnelNameLabel">اسم النفق الجديد</label>
+            <div class="input-shell">
+              <input id="newTunnelName" class="text-input mono" type="text" placeholder="tnl-arch" />
+            </div>
+          </div>
+
+          <button id="completeBtn" class="primary-btn" type="button" data-i18n="completeBtn">حفظ وتشغيل cloudflared</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Main Dashboard -->
+    <main id="dashView" class="workspace" style="display:none">
+      <section class="glass-panel command-island" aria-label="Expose tunnel command bar">
+        <form id="exposeForm" class="island-form">
+          <div id="subCapsule" class="sub-capsule">
+            <input id="subInput" class="sub-input" type="text" autocomplete="off" spellcheck="false" placeholder="sub (مثال: tv)" required />
+            <span id="domainSuffix" class="domain-suffix"></span>
+          </div>
+
+          <div class="target-capsule">
+            <input id="targetInput" class="target-input" type="text" autocomplete="off" spellcheck="false" placeholder="http://10.3.3.3:8089" required />
+          </div>
+
+          <select id="ttlSelect" class="ttl-select" aria-label="TTL">
+            <option value="0" data-i18n="ttlPerm">دائم</option>
+            <option value="15">15m</option>
+            <option value="60">1h</option>
+            <option value="240">4h</option>
+            <option value="1440">24h</option>
+          </select>
+
+          <button id="exposeBtn" class="expose-btn" type="submit">
+            <span id="exposeBtnLabel">Expose</span>
+          </button>
+        </form>
+        <div id="islandError" class="island-error" style="display:none"></div>
+      </section>
+
+      <section class="routes-section">
+        <div class="section-head">
+          <h2 class="section-title" data-i18n="activeTunnels">الأنفاق النشطة</h2>
+          <span id="routesMeta" class="section-meta">0</span>
+        </div>
+        <div id="routesContainer" class="glass-panel routes-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Route Details Sheet -->
+  <div id="routeSheet" class="sheet-backdrop" role="dialog" aria-modal="true">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <div>
+          <h3 id="sheetUrl" class="sheet-title"></h3>
+          <p id="sheetTarget" class="sheet-sub"></p>
+        </div>
+        <button id="closeSheetBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="qr-frame">
+        <canvas id="qrCanvas" width="188" height="188"></canvas>
+      </div>
+
+      <div class="sheet-meta-grid">
+        <div>
+          <div class="meta-k" data-i18n="healthLabel">حالة الخدمة المحلية</div>
+          <div id="sheetHealth" class="meta-v">—</div>
+        </div>
+        <div>
+          <div class="meta-k" data-i18n="ttlLabel">المدة المتبقية</div>
+          <div id="sheetTTL" class="meta-v">—</div>
+        </div>
+      </div>
+
+      <div class="sheet-actions">
+        <button id="copyUrlBtn" class="sheet-btn primary" type="button" data-i18n="copyLink">نسخ الرابط</button>
+        <button id="deleteRouteBtn" class="sheet-btn danger" type="button" data-i18n="deleteBtn">حذف النفق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Kill Switch Sheet -->
+  <div id="settingsSheet" class="sheet-backdrop" role="dialog" aria-modal="true">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <div>
+          <h3 class="sheet-title" style="font-family:var(--font-sans);direction:inherit" data-i18n="settingsTitle">إعدادات النفق والربط</h3>
+          <p id="settingsDomainSub" class="sheet-sub"></p>
+        </div>
+        <button id="closeSettingsBtn" class="icon-btn" type="button">✕</button>
+      </div>
+
+      <div class="sheet-meta-grid">
+        <div>
+          <div class="meta-k" data-i18n="daemonState">حالة cloudflared</div>
+          <div id="settingsDaemonState" class="meta-v">—</div>
+        </div>
+        <div>
+          <div class="meta-k">Tunnel ID</div>
+          <div id="settingsTunnelId" class="meta-v" style="font-family:var(--font-mono);font-size:0.76rem;word-break:break-all">—</div>
+        </div>
+      </div>
+
+      <div class="sheet-actions" style="flex-direction:column">
+        <button id="restartDaemonBtn" class="sheet-btn" type="button" data-i18n="restartDaemon">إعادة تشغيل cloudflared</button>
+        <button id="relinkBtn" class="sheet-btn danger" type="button" data-i18n="relinkKeys">إعادة الربط / تغيير المفاتيح</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kill Switch Confirmation Sheet -->
+  <div id="killSheet" class="sheet-backdrop" role="dialog" aria-modal="true">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <div>
+          <h3 class="sheet-title" style="font-family:var(--font-sans);direction:inherit;color:var(--danger)" data-i18n="killConfirmTitle">تفعيل مفتاح الطوارئ (Kill Switch)</h3>
+        </div>
+        <button id="closeKillBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <p style="margin:0 0 22px;font-size:0.9rem;line-height:1.6;color:var(--text-secondary)" data-i18n="killConfirmDesc">
+        سيتم مسح جميع قواعد Ingress وسجلات DNS النشطة فوراً وإبقاء http_status:404 فقط.
+      </p>
+      <div class="sheet-actions">
+        <button id="cancelKillBtn" class="sheet-btn" type="button" data-i18n="cancel">إلغاء</button>
+        <button id="confirmKillBtn" class="sheet-btn danger" type="button" data-i18n="confirmKill">إيقاف الكل فوراً</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Undo Toast -->
+  <div id="undoToast" class="toast" role="status">
+    <span id="toastText"></span>
+    <button id="undoBtn" class="toast-undo" type="button" data-i18n="undo">تراجع</button>
+  </div>
+
+  <script>
+    (() => {
+      const i18n = {
+        ar: {
+          settings: "الإعدادات",
+          killSwitch: "إيقاف الطوارئ",
+          wizardTitle: "ربط Cloudflare Tunnel في ثوانٍ",
+          wizardSub: "أدخل مفتاح API واحد فقط؛ سيتولى tnl اكتشاف النطاقات، تجهيز النفق، وتشغيل cloudflared تلقائياً.",
+          createTokenLink: "إنشاء Token من Cloudflare ↗",
+          tokenPerms: "الصلاحيات المطلوبة: Account · Cloudflare Tunnel · Edit و Zone · DNS · Edit",
+          verifyBtn: "تحقق واتصال",
+          accountLabel: "الحساب (Account)",
+          zoneLabel: "النطاق الرئيسي (Zone)",
+          createTunnelLabel: "إنشاء نفق جديد تلقائياً (Config via Cloudflare)",
+          tunnelLabel: "النفق الحالي (Tunnel)",
+          newTunnelNameLabel: "اسم النفق الجديد",
+          completeBtn: "حفظ وتشغيل cloudflared",
+          ttlPerm: "دائم",
+          activeTunnels: "الأنفاق النشطة",
+          emptyTitle: "لا توجد أنفاق نشطة بعد",
+          emptyDesc: "اكتب اسم النفق الفرعي والوجهة المحلية في الجزيرة أعلاه لنشره خلال ثوانٍ.",
+          healthLabel: "حالة الخدمة المحلية",
+          ttlLabel: "المدة المتبقية",
+          copyLink: "نسخ الرابط",
+          copied: "✓ تم النسخ",
+          deleteBtn: "حذف النفق",
+          settingsTitle: "إعدادات النفق والربط",
+          daemonState: "حالة cloudflared",
+          restartDaemon: "إعادة تشغيل cloudflared",
+          relinkKeys: "إعادة الربط / تغيير المفاتيح",
+          killConfirmTitle: "تفعيل مفتاح الطوارئ (Kill Switch)",
+          killConfirmDesc: "سيتم مسح جميع قواعد Ingress وسجلات DNS النشطة فوراً وإبقاء http_status:404 فقط.",
+          cancel: "إلغاء",
+          confirmKill: "إيقاف الكل فوراً",
+          undo: "تراجع",
+          deletedPrefix: "سيتم حذف",
+          permanent: "دائم",
+          up: "متاح",
+          down: "متوقف",
+          checking: "يفحص",
+          connected: "متصل · سليم",
+          downloading: "تحميل cloudflared…",
+          starting: "جاري التشغيل…",
+          reconnecting: "إعادة الاتصال…",
+          stopped: "متوقف",
+          error: "خطأ",
+          subPlaceholder: "sub (مثال: tv)"
+        },
+        en: {
+          settings: "Settings",
+          killSwitch: "Kill Switch",
+          wizardTitle: "Connect Cloudflare Tunnel in Seconds",
+          wizardSub: "Enter a single API token; tnl discovers your zones, configures the tunnel, and runs cloudflared automatically.",
+          createTokenLink: "Create Token in Cloudflare ↗",
+          tokenPerms: "Required permissions: Account · Cloudflare Tunnel · Edit and Zone · DNS · Edit",
+          verifyBtn: "Verify & Connect",
+          accountLabel: "Account",
+          zoneLabel: "Base Zone (Domain)",
+          createTunnelLabel: "Create a new tunnel automatically",
+          tunnelLabel: "Existing Tunnel",
+          newTunnelNameLabel: "New Tunnel Name",
+          completeBtn: "Save & Launch cloudflared",
+          ttlPerm: "Permanent",
+          activeTunnels: "Active Tunnels",
+          emptyTitle: "No active tunnels yet",
+          emptyDesc: "Enter a subdomain and local target in the command island above to expose it.",
+          healthLabel: "Local Target Health",
+          ttlLabel: "Remaining Time",
+          copyLink: "Copy URL",
+          copied: "✓ Copied",
+          deleteBtn: "Delete Tunnel",
+          settingsTitle: "Tunnel & Key Settings",
+          daemonState: "cloudflared Status",
+          restartDaemon: "Restart cloudflared",
+          relinkKeys: "Re-link / Change Keys",
+          killConfirmTitle: "Activate Emergency Kill Switch",
+          killConfirmDesc: "All active Ingress rules and DNS CNAME records will be cleared immediately, leaving only http_status:404.",
+          cancel: "Cancel",
+          confirmKill: "Kill All Now",
+          undo: "Undo",
+          deletedPrefix: "Deleting",
+          permanent: "Permanent",
+          up: "Online",
+          down: "Offline",
+          checking: "Checking",
+          connected: "Connected · Healthy",
+          downloading: "Downloading cloudflared…",
+          starting: "Starting…",
+          reconnecting: "Reconnecting…",
+          stopped: "Stopped",
+          error: "Error",
+          subPlaceholder: "sub (e.g. tv)"
+        }
+      };
+
+      const state = {
+        lang: localStorage.getItem("tnl_lang") || (navigator.language.startsWith("ar") ? "ar" : "en"),
+        theme: localStorage.getItem("tnl_theme") || "auto",
+        status: null,
+        routes: [],
+        verifiedData: null,
+        activeRoute: null,
+        pendingDelete: null
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function t(key) {
+        return (i18n[state.lang] && i18n[state.lang][key]) || i18n.en[key] || key;
+      }
+
+      function applyTheme() {
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const resolved = state.theme === "auto" ? (prefersDark ? "dark" : "light") : state.theme;
+        document.documentElement.setAttribute("data-theme", resolved);
+        $("themeBtn").textContent = resolved === "dark" ? "☀" : "☾";
+      }
+
+      function applyLang() {
+        document.documentElement.lang = state.lang;
+        document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
+        $("langBtn").textContent = state.lang === "ar" ? "EN" : "عربي";
+        $("subInput").placeholder = t("subPlaceholder");
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const k = el.getAttribute("data-i18n");
+          if (k === "tokenPerms") {
+            el.innerHTML = state.lang === "ar"
+              ? 'الصلاحيات المطلوبة: <code>Account · Cloudflare Tunnel · Edit</code> و <code>Zone · DNS · Edit</code>'
+              : 'Required permissions: <code>Account · Cloudflare Tunnel · Edit</code> &amp; <code>Zone · DNS · Edit</code>';
+          } else {
+            el.textContent = t(k);
+          }
+        });
+        renderStatus();
+        renderRoutes();
+      }
+
+      async function api(path, opts = {}) {
+        const res = await fetch(path, {
+          headers: { "Content-Type": "application/json" },
+          ...opts
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        return data;
+      }
+
+      async function refreshAll() {
+        try {
+          const st = await api("/api/status");
+          state.status = st;
+          renderStatus();
+          if (st.configured) {
+            const r = await api("/api/routes");
+            state.routes = r.routes || [];
+            renderRoutes();
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      function renderStatus() {
+        const st = state.status;
+        if (!st) return;
+
+        $("brandDomain").textContent = st.configured ? st.base_domain : "";
+        $("domainSuffix").textContent = st.base_domain ? "." + st.base_domain : "";
+
+        const showDash = Boolean(st.configured);
+        $("setupView").style.display = showDash ? "none" : "flex";
+        $("dashView").style.display = showDash ? "flex" : "none";
+        $("daemonBtn").style.display = showDash ? "inline-flex" : "none";
+        $("settingsBtn").style.display = showDash ? "inline-flex" : "none";
+        $("killBtn").style.display = showDash ? "inline-flex" : "none";
+
+        if (showDash && st.cloudflared) {
+          const cfd = st.cloudflared;
+          const dot = $("daemonDot");
+          dot.className = "live-dot";
+          if (cfd.state === "connected") dot.classList.add("connected");
+          else if (cfd.state === "starting" || cfd.state === "downloading" || cfd.state === "reconnecting") dot.classList.add("starting");
+          else if (cfd.state === "error") dot.classList.add("error");
+
+          $("daemonText").textContent = t(cfd.state || "stopped");
+          $("settingsDomainSub").textContent = st.base_domain;
+          $("settingsDaemonState").textContent = t(cfd.state || "stopped") + (cfd.pid ? ` (PID ${cfd.pid})` : "");
+          $("settingsTunnelId").textContent = st.tunnel_id || "—";
+        }
+      }
+
+      function formatRemaining(sec) {
+        if (sec <= 0) return state.lang === "ar" ? "ينتهي…" : "expiring";
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m`;
+        if (m > 0) return `${m}m ${String(s).padStart(2, "0")}s`;
+        return `${s}s`;
+      }
+
+      function renderRoutes() {
+        const container = $("routesContainer");
+        const visible = state.routes.filter((r) => !state.pendingDelete || state.pendingDelete.sub !== r.sub);
+        $("routesMeta").textContent = `${visible.length}`;
+
+        if (visible.length === 0) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <h3>${t("emptyTitle")}</h3>
+              <p>${t("emptyDesc")}</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = "";
+        for (const r of visible) {
+          const row = document.createElement("div");
+          row.className = "route-row";
+          row.tabIndex = 0;
+          row.setAttribute("role", "button");
+
+          const dotClass = r.target_status === "down" ? "error" : (r.target_status === "up" ? "connected" : "starting");
+          const healthText = r.target_status === "up"
+            ? `${t("up")}${r.latency_ms ? ` · ${r.latency_ms}ms` : ""}`
+            : (r.target_status === "down" ? t("down") : t("checking"));
+          const ttlText = r.ttl_minutes > 0 ? formatRemaining(r.remaining_seconds) : t("permanent");
+
+          row.innerHTML = `
+            <span class="live-dot ${dotClass}"></span>
+            <div class="route-main">
+              <div class="route-url">${escapeHtml(r.url)}</div>
+              <div class="route-target">${escapeHtml(r.target)}</div>
+            </div>
+            <div class="route-health ${r.target_status === "down" ? "down" : ""}">${escapeHtml(healthText)}</div>
+            <div class="route-ttl" data-sub-ttl="${escapeHtml(r.sub)}">${escapeHtml(ttlText)}</div>
+          `;
+          row.addEventListener("click", () => openRouteSheet(r));
+          row.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              openRouteSheet(r);
+            }
+          });
+          container.appendChild(row);
+        }
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      // Setup Wizard handlers
+      $("toggleTokenVis").addEventListener("click", () => {
+        const inp = $("apiTokenInput");
+        inp.type = inp.type === "password" ? "text" : "password";
+      });
+
+      $("verifyBtn").addEventListener("click", async () => {
+        const token = $("apiTokenInput").value.trim();
+        $("setupError").style.display = "none";
+        if (!token) return;
+        const btn = $("verifyBtn");
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span>';
+        try {
+          const data = await api("/api/setup/verify", {
+            method: "POST",
+            body: JSON.stringify({ api_token: token })
+          });
+          state.verifiedData = { token, ...data };
+          populateSetupSelects(data);
+          $("setupStep2").style.display = "block";
+        } catch (err) {
+          $("setupError").textContent = err.message;
+          $("setupError").style.display = "block";
+        } finally {
+          btn.disabled = false;
+          btn.textContent = t("verifyBtn");
+        }
+      });
+
+      function populateSetupSelects(data) {
+        const accSel = $("accountSelect");
+        accSel.innerHTML = (data.accounts || []).map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`).join("");
+
+        const zoneSel = $("zoneSelect");
+        zoneSel.innerHTML = (data.zones || []).map((z) => `<option value="${escapeHtml(z.id)}" data-name="${escapeHtml(z.name)}">${escapeHtml(z.name)}</option>`).join("");
+
+        populateTunnels(data.tunnels || []);
+      }
+
+      function populateTunnels(tunnels) {
+        const tunSel = $("tunnelSelect");
+        if (!tunnels.length) {
+          $("createTunnelChk").checked = true;
+          toggleTunnelMode();
+          tunSel.innerHTML = "";
+          return;
+        }
+        tunSel.innerHTML = tunnels.map((tn) => `<option value="${escapeHtml(tn.id)}">${escapeHtml(tn.name)} (${escapeHtml(tn.status || "active")})</option>`).join("");
+        toggleTunnelMode();
+      }
+
+      $("accountSelect").addEventListener("change", async () => {
+        if (!state.verifiedData) return;
+        try {
+          const res = await api("/api/setup/tunnels", {
+            method: "POST",
+            body: JSON.stringify({ api_token: state.verifiedData.token, account_id: $("accountSelect").value })
+          });
+          populateTunnels(res.tunnels || []);
+        } catch (_) {}
+      });
+
+      function toggleTunnelMode() {
+        const createNew = $("createTunnelChk").checked;
+        $("existingTunnelGroup").style.display = createNew ? "none" : "block";
+        $("newTunnelGroup").style.display = createNew ? "block" : "none";
+      }
+
+      $("createTunnelChk").addEventListener("change", toggleTunnelMode);
+
+      $("completeBtn").addEventListener("click", async () => {
+        $("setupError").style.display = "none";
+        const btn = $("completeBtn");
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span>';
+        try {
+          const accOpt = $("accountSelect").selectedOptions[0];
+          const zoneOpt = $("zoneSelect").selectedOptions[0];
+          const tunOpt = $("tunnelSelect").selectedOptions[0];
+          const createTunnel = $("createTunnelChk").checked;
+
+          const status = await api("/api/setup/complete", {
+            method: "POST",
+            body: JSON.stringify({
+              api_token: state.verifiedData.token,
+              account_id: $("accountSelect").value,
+              account_name: accOpt ? accOpt.textContent : "",
+              zone_id: $("zoneSelect").value,
+              base_domain: zoneOpt ? zoneOpt.dataset.name : "",
+              tunnel_id: createTunnel ? "" : $("tunnelSelect").value,
+              tunnel_name: createTunnel ? ($("newTunnelName").value.trim() || "tnl-arch") : (tunOpt ? tunOpt.textContent : ""),
+              create_tunnel: createTunnel
+            })
+          });
+          state.status = status;
+          renderStatus();
+          refreshAll();
+        } catch (err) {
+          $("setupError").textContent = err.message;
+          $("setupError").style.display = "block";
+        } finally {
+          btn.disabled = false;
+          btn.textContent = t("completeBtn");
+        }
+      });
+
+      // Command Island handlers
+      $("subInput").addEventListener("input", () => {
+        $("subCapsule").classList.toggle("has-value", $("subInput").value.trim().length > 0);
+      });
+
+      $("exposeForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        $("islandError").style.display = "none";
+        const sub = $("subInput").value.trim();
+        const target = $("targetInput").value.trim();
+        const ttl = parseInt($("ttlSelect").value, 10) || 0;
+        if (!sub || !target) return;
+
+        const btn = $("exposeBtn");
+        btn.disabled = true;
+        btn.classList.add("loading");
+        btn.innerHTML = '<span class="spinner"></span>';
+
+        try {
+          const created = await api("/api/routes", {
+            method: "POST",
+            body: JSON.stringify({ sub, target, ttl_minutes: ttl })
+          });
+          state.routes = [created, ...state.routes.filter((r) => r.sub !== created.sub)];
+          $("subInput").value = "";
+          $("targetInput").value = "";
+          $("subCapsule").classList.remove("has-value");
+          renderRoutes();
+        } catch (err) {
+          $("islandError").textContent = err.message;
+          $("islandError").style.display = "block";
+        } finally {
+          btn.disabled = false;
+          btn.classList.remove("loading");
+          btn.innerHTML = '<span id="exposeBtnLabel">Expose</span>';
+        }
+      });
+
+      // Route Sheet
+      function openRouteSheet(route) {
+        state.activeRoute = route;
+        $("sheetUrl").textContent = route.url;
+        $("sheetTarget").textContent = route.target;
+        $("sheetHealth").textContent = route.target_status === "up"
+          ? `${t("up")}${route.latency_ms ? ` (${route.latency_ms}ms)` : ""}`
+          : (route.target_status === "down" ? t("down") : t("checking"));
+        $("sheetTTL").textContent = route.ttl_minutes > 0 ? formatRemaining(route.remaining_seconds) : t("permanent");
+        $("copyUrlBtn").textContent = t("copyLink");
+        drawQR($("qrCanvas"), route.url);
+        $("routeSheet").classList.add("open");
+      }
+
+      function closeRouteSheet() {
+        $("routeSheet").classList.remove("open");
+        state.activeRoute = null;
+      }
+
+      $("closeSheetBtn").addEventListener("click", closeRouteSheet);
+      $("routeSheet").addEventListener("click", (e) => {
+        if (e.target === $("routeSheet")) closeRouteSheet();
+      });
+
+      $("copyUrlBtn").addEventListener("click", async () => {
+        if (!state.activeRoute) return;
+        try {
+          await navigator.clipboard.writeText(state.activeRoute.url);
+          $("copyUrlBtn").textContent = t("copied");
+          setTimeout(() => { $("copyUrlBtn").textContent = t("copyLink"); }, 1600);
+        } catch (_) {}
+      });
+
+      $("deleteRouteBtn").addEventListener("click", () => {
+        if (!state.activeRoute) return;
+        const targetSub = state.activeRoute.sub;
+        closeRouteSheet();
+        scheduleDeleteWithUndo(targetSub);
+      });
+
+      function scheduleDeleteWithUndo(sub) {
+        if (state.pendingDelete) {
+          clearTimeout(state.pendingDelete.timer);
+          commitDelete(state.pendingDelete.sub);
+        }
+        $("toastText").textContent = `${t("deletedPrefix")} ${sub}`;
+        $("undoToast").classList.add("show");
+        const timer = setTimeout(() => {
+          $("undoToast").classList.remove("show");
+          const s = state.pendingDelete?.sub;
+          state.pendingDelete = null;
+          if (s) commitDelete(s);
+        }, 4500);
+        state.pendingDelete = { sub, timer };
+        renderRoutes();
+      }
+
+      $("undoBtn").addEventListener("click", () => {
+        if (!state.pendingDelete) return;
+        clearTimeout(state.pendingDelete.timer);
+        state.pendingDelete = null;
+        $("undoToast").classList.remove("show");
+        renderRoutes();
+      });
+
+      async function commitDelete(sub) {
+        try {
+          await api(`/api/routes/${encodeURIComponent(sub)}`, { method: "DELETE" });
+          state.routes = state.routes.filter((r) => r.sub !== sub);
+          renderRoutes();
+        } catch (err) {
+          console.error(err);
+          refreshAll();
+        }
+      }
+
+      // Settings & Kill Switch sheets
+      $("settingsBtn").addEventListener("click", () => $("settingsSheet").classList.add("open"));
+      $("daemonBtn").addEventListener("click", () => $("settingsSheet").classList.add("open"));
+      $("closeSettingsBtn").addEventListener("click", () => $("settingsSheet").classList.remove("open"));
+      $("settingsSheet").addEventListener("click", (e) => {
+        if (e.target === $("settingsSheet")) $("settingsSheet").classList.remove("open");
+      });
+
+      $("restartDaemonBtn").addEventListener("click", async () => {
+        try {
+          state.status = await api("/api/cloudflared/restart", { method: "POST" });
+          renderStatus();
+          $("settingsSheet").classList.remove("open");
+        } catch (_) {}
+      });
+
+      $("relinkBtn").addEventListener("click", async () => {
+        try {
+          state.status = await api("/api/setup/reset", { method: "POST" });
+          state.routes = [];
+          $("settingsSheet").classList.remove("open");
+          renderStatus();
+        } catch (_) {}
+      });
+
+      $("killBtn").addEventListener("click", () => $("killSheet").classList.add("open"));
+      $("closeKillBtn").addEventListener("click", () => $("killSheet").classList.remove("open"));
+      $("cancelKillBtn").addEventListener("click", () => $("killSheet").classList.remove("open"));
+      $("killSheet").addEventListener("click", (e) => {
+        if (e.target === $("killSheet")) $("killSheet").classList.remove("open");
+      });
+
+      $("confirmKillBtn").addEventListener("click", async () => {
+        const btn = $("confirmKillBtn");
+        btn.disabled = true;
+        try {
+          await api("/api/kill", { method: "POST" });
+          state.routes = [];
+          $("killSheet").classList.remove("open");
+          renderRoutes();
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Theme & Lang switches
+      $("themeBtn").addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme");
+        state.theme = cur === "dark" ? "light" : "dark";
+        localStorage.setItem("tnl_theme", state.theme);
+        applyTheme();
+      });
+
+      $("langBtn").addEventListener("click", () => {
+        state.lang = state.lang === "ar" ? "en" : "ar";
+        localStorage.setItem("tnl_lang", state.lang);
+        applyLang();
+      });
+
+      // Live TTL 1-second tick & 5-second background sync
+      setInterval(() => {
+        let changed = false;
+        for (const r of state.routes) {
+          if (r.ttl_minutes > 0 && r.remaining_seconds > 0) {
+            r.remaining_seconds -= 1;
+            const el = document.querySelector(`[data-sub-ttl="${CSS.escape(r.sub)}"]`);
+            if (el) el.textContent = formatRemaining(r.remaining_seconds);
+            if (state.activeRoute && state.activeRoute.sub === r.sub) {
+              $("sheetTTL").textContent = formatRemaining(r.remaining_seconds);
+            }
+            if (r.remaining_seconds === 0) changed = true;
+          }
+        }
+        if (changed) refreshAll();
+      }, 1000);
+
+      setInterval(refreshAll, 5000);
+
+      // Pure-JS ISO/IEC 18004 QR Code Canvas Renderer (Byte mode, ECC L, Versions 1..8)
+      function drawQR(canvas, text) {
+        const mod = buildQRMatrix(text);
+        if (!mod) return;
+        const ctx = canvas.getContext("2d");
+        const n = mod.length;
+        const quiet = 2;
+        const total = n + quiet * 2;
+        const size = canvas.width;
+        const cell = Math.floor(size / total);
+        const offset = Math.floor((size - cell * total) / 2);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = "#0b0f19";
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            if (mod[r][c]) {
+              ctx.fillRect(offset + (c + quiet) * cell, offset + (r + quiet) * cell, cell, cell);
+            }
+          }
+        }
+      }
+
+      function buildQRMatrix(text) {
+        const payload = new TextEncoder().encode(text);
+        const specs = [
+          { v: 1, s: 21, d: 19, ec: 7, b: 1, a: [] },
+          { v: 2, s: 25, d: 34, ec: 10, b: 1, a: [6, 18] },
+          { v: 3, s: 29, d: 55, ec: 15, b: 1, a: [6, 22] },
+          { v: 4, s: 33, d: 80, ec: 20, b: 1, a: [6, 26] },
+          { v: 5, s: 37, d: 108, ec: 26, b: 1, a: [6, 30] },
+          { v: 6, s: 41, d: 136, ec: 18, b: 2, a: [6, 34] },
+          { v: 7, s: 45, d: 156, ec: 20, b: 2, a: [6, 22, 38] },
+          { v: 8, s: 49, d: 194, ec: 24, b: 2, a: [6, 24, 42] }
+        ];
+        const spec = specs.find((x) => payload.length <= ((x.d * 8 - 12) >> 3));
+        if (!spec) return null;
+
+        const gfExp = new Uint8Array(512), gfLog = new Uint8Array(256);
+        let x = 1;
+        for (let i = 0; i < 255; i++) {
+          gfExp[i] = x; gfLog[x] = i;
+          x <<= 1; if (x & 0x100) x ^= 0x11d;
+        }
+        for (let i = 255; i < 512; i++) gfExp[i] = gfExp[i - 255];
+        const gfMul = (a, b) => (a && b ? gfExp[gfLog[a] + gfLog[b]] : 0);
+
+        const rsGen = (deg) => {
+          let p = [1];
+          for (let i = 0; i < deg; i++) {
+            const nxt = new Array(p.length + 1).fill(0);
+            for (let j = 0; j < p.length; j++) {
+              nxt[j] ^= p[j];
+              nxt[j + 1] ^= gfMul(p[j], gfExp[i]);
+            }
+            p = nxt;
+          }
+          return p;
+        };
+        const rsRem = (data, ecLen) => {
+          const gen = rsGen(ecLen), rem = new Uint8Array(ecLen);
+          for (const b of data) {
+            const f = b ^ rem[0];
+            rem.copyWithin(0, 1); rem[ecLen - 1] = 0;
+            if (f) for (let j = 0; j < ecLen; j++) rem[j] ^= gfMul(gen[j + 1], f);
+          }
+          return rem;
+        };
+
+        const bytes = []; let bitLen = 0;
+        const put = (val, bits) => {
+          for (let i = bits - 1; i >= 0; i--) {
+            if (bitLen % 8 === 0) bytes.push(0);
+            if ((val >>> i) & 1) bytes[bitLen >> 3] |= 1 << (7 - (bitLen % 8));
+            bitLen++;
+          }
+        };
+        put(4, 4); put(payload.length, 8);
+        for (const b of payload) put(b, 8);
+        const remBits = Math.min(4, spec.d * 8 - bitLen);
+        if (remBits > 0) put(0, remBits);
+        while (bitLen % 8) put(0, 1);
+        for (let i = 0; bytes.length < spec.d; i++) bytes.push(i % 2 ? 0x11 : 0xec);
+
+        const bs = spec.d / spec.b;
+        const dBlks = [], eBlks = [];
+        for (let i = 0; i < spec.b; i++) {
+          const blk = bytes.slice(i * bs, (i + 1) * bs);
+          dBlks.push(blk); eBlks.push(rsRem(blk, spec.ec));
+        }
+        const cw = [];
+        for (let c = 0; c < bs; c++) for (let b = 0; b < spec.b; b++) cw.push(dBlks[b][c]);
+        for (let c = 0; c < spec.ec; c++) for (let b = 0; b < spec.b; b++) cw.push(eBlks[b][c]);
+
+        const N = spec.s;
+        const mod = Array.from({ length: N }, () => new Array(N).fill(false));
+        const fn = Array.from({ length: N }, () => new Array(N).fill(false));
+        const setF = (r, c, d) => { if (r >= 0 && r < N && c >= 0 && c < N) { mod[r][c] = d; fn[r][c] = true; } };
+        const finder = (tr, tc) => {
+          for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) {
+            const d = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6 && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+            setF(tr + dr, tc + dc, d);
+          }
+        };
+        finder(0, 0); finder(0, N - 7); finder(N - 7, 0);
+        for (let i = 8; i < N - 8; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+        for (const r of spec.a) for (const c of spec.a) {
+          if ((r <= 8 && c <= 8) || (r <= 8 && c >= N - 9) || (r >= N - 9 && c <= 8)) continue;
+          for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+            setF(r + dr, c + dc, dr === -2 || dr === 2 || dc === -2 || dc === 2 || (!dr && !dc));
+          }
+        }
+        for (let i = 0; i <= 8; i++) if (i !== 6) { setF(8, i, false); setF(i, 8, false); }
+        for (let i = 0; i < 8; i++) { setF(8, N - 1 - i, false); if (i < 7) setF(N - 1 - i, 8, false); }
+        setF(N - 8, 8, true);
+        if (spec.v >= 7) {
+          let rem = spec.v;
+          for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >> 11) * 0x1f25);
+          const vb = (spec.v << 12) | rem;
+          for (let i = 0; i < 18; i++) {
+            const d = ((vb >> i) & 1) === 1, a = N - 11 + (i % 3), b = (i / 3) | 0;
+            setF(a, b, d); setF(b, a, d);
+          }
+        }
+
+        let bi = 0, up = true;
+        for (let right = N - 1; right >= 1; right -= 2) {
+          if (right === 6) right = 5;
+          for (let s = 0; s < N; s++) {
+            const r = up ? N - 1 - s : s;
+            for (let dx = 0; dx < 2; dx++) {
+              const c = right - dx;
+              if (fn[r][c]) continue;
+              mod[r][c] = bi < cw.length * 8 ? ((cw[bi >> 3] >> (7 - (bi % 8))) & 1) === 1 : false;
+              bi++;
+            }
+          }
+          up = !up;
+        }
+
+        const maskFns = [
+          (r, c) => (r + c) % 2 === 0, (r) => r % 2 === 0, (_, c) => c % 3 === 0, (r, c) => (r + c) % 3 === 0,
+          (r, c) => (((r / 2) | 0) + ((c / 3) | 0)) % 2 === 0, (r, c) => (r * c) % 2 + (r * c) % 3 === 0,
+          (r, c) => ((r * c) % 2 + (r * c) % 3) % 2 === 0, (r, c) => ((r + c) % 2 + (r * c) % 3) % 2 === 0
+        ];
+        const drawFmt = (g, m) => {
+          let d = (1 << 3) | m, rem = d;
+          for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >> 9) * 0x537);
+          const bits = ((d << 10) | rem) ^ 0x5412;
+          for (let i = 0; i < 15; i++) {
+            const v = ((bits >> (14 - i)) & 1) === 1;
+            if (i < 6) g[8][i] = v; else if (i < 8) g[8][i + 1] = v; else if (i === 8) g[7][8] = v; else g[14 - i][8] = v;
+            if (i < 8) g[N - 1 - i][8] = v; else g[8][N - 15 + i] = v;
+          }
+          g[N - 8][8] = true;
+        };
+
+        let bestG = null, bestP = 1e9;
+        for (let m = 0; m < 8; m++) {
+          const g = mod.map((row) => row.slice());
+          for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!fn[r][c] && maskFns[m](r, c)) g[r][c] = !g[r][c];
+          drawFmt(g, m);
+          let p = 0;
+          for (let r = 0; r < N; r++) {
+            let run = 1;
+            for (let c = 1; c < N; c++) { if (g[r][c] === g[r][c - 1]) run++; else { if (run >= 5) p += 3 + run - 5; run = 1; } }
+            if (run >= 5) p += 3 + run - 5;
+          }
+          for (let c = 0; c < N; c++) {
+            let run = 1;
+            for (let r = 1; r < N; r++) { if (g[r][c] === g[r - 1][c]) run++; else { if (run >= 5) p += 3 + run - 5; run = 1; } }
+            if (run >= 5) p += 3 + run - 5;
+          }
+          for (let r = 0; r < N - 1; r++) for (let c = 0; c < N - 1; c++) {
+            const v = g[r][c]; if (g[r][c + 1] === v && g[r + 1][c] === v && g[r + 1][c + 1] === v) p += 3;
+          }
+          let dark = 0;
+          for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (g[r][c]) dark++;
+          p += Math.floor(Math.abs((dark * 100) / (N * N) - 50) / 5) * 10;
+          if (p < bestP) { bestP = p; bestG = g; }
+        }
+        return bestG;
+      }
+
+      applyTheme();
+      applyLang();
+      refreshAll();
+    })();
+  </script>
+</body>
+</html>

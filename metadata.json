@@ -1,0 +1,6 @@
+{
+  "name": "tnl — Cloudflare Tunnel Controller",
+  "description": "Single-binary Go Cloudflare Tunnel controller, CLI, and liquid-glass web dashboard with Arch Linux systemd & GitHub Releases automation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

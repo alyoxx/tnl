@@ -1,0 +1,17 @@
+[Unit]
+Description=tnl Cloudflare Tunnel Controller
+Documentation=https://github.com/alyoxx/tnl
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/tnl serve
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=65536
+NoNewPrivileges=true
+Environment=TNL_LISTEN=127.0.0.1:8787
+
+[Install]
+WantedBy=multi-user.target

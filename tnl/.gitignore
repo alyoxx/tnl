@@ -1,0 +1,7 @@
+bin/
+dist/
+tnl
+tnl-linux-*
+SHA256SUMS
+*.log
+.DS_Store
