@@ -55,15 +55,37 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "==> Downloading ${ASSET} and SHA256SUMS..."
-curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP_DIR}/${ASSET}"
-curl -fsSL "${BASE_URL}/SHA256SUMS" -o "${TMP_DIR}/SHA256SUMS"
-
-echo "==> Verifying SHA256 checksum..."
-(
-  cd "$TMP_DIR"
-  grep -E "(\s|\*)${ASSET}$" SHA256SUMS | sha256sum -c -
-)
+echo "==> Checking latest release (${ASSET})..."
+if curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP_DIR}/${ASSET}" 2>/dev/null && \
+   curl -fsSL "${BASE_URL}/SHA256SUMS" -o "${TMP_DIR}/SHA256SUMS" 2>/dev/null; then
+  echo "==> Verifying SHA256 checksum..."
+  (
+    cd "$TMP_DIR"
+    grep -E "(\s|\*)${ASSET}$" SHA256SUMS | sha256sum -c -
+  )
+else
+  echo "==> No prebuilt GitHub Release found yet at ${BASE_URL}."
+  if command -v go >/dev/null 2>&1 && command -v git >/dev/null 2>&1; then
+    echo "==> Building tnl from source using Go..."
+    git clone --depth 1 "https://github.com/${REPO}.git" "${TMP_DIR}/repo"
+    SRC_DIR="${TMP_DIR}/repo"
+    if [[ ! -f "${SRC_DIR}/go.mod" && -f "${SRC_DIR}/tnl/go.mod" ]]; then
+      SRC_DIR="${SRC_DIR}/tnl"
+    fi
+    (
+      cd "$SRC_DIR"
+      CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=main" -o "${TMP_DIR}/${ASSET}" ./cmd/tnl
+    )
+  else
+    echo "Error: Prebuilt release binaries are not published yet on github.com/${REPO}/releases." >&2
+    echo "To fix this, either:" >&2
+    echo "  1) Publish a release tag in your GitHub repository:" >&2
+    echo "     git tag v1.0.0 && git push origin v1.0.0" >&2
+    echo "  2) Or install Go and Git on Arch Linux to build from source automatically:" >&2
+    echo "     sudo pacman -S --needed go git" >&2
+    exit 1
+  fi
+fi
 
 echo "==> Installing tnl to ${BIN_PATH}..."
 $SUDO install -d "$BIN_DIR"
